@@ -1,0 +1,15 @@
+# Ignore all data
+data/
+data/**
+**/data/**
+*.csv
+
+# Ignore databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Python cache
+__pycache__/
+**/__pycache__/
+*.pyc
