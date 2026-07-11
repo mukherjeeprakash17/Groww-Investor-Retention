@@ -23,11 +23,43 @@ The raw synthetic data is structured into five core SQL tables:
 The project is built with a straightforward, easy-to-understand architecture:
 
 ```mermaid
-graph TD
-    A[Data Layer: Generation & Storage] -->|Raw Data| B[Data Processing: Feature Engineering]
-    B -->|Behavioral Signals| C[Machine Learning Engine: XGBoost]
-    C -->|Risk Scores| D[Segmentation Module: Persona Identification]
-    D -->|User Personas| E[Presentation Layer: Interactive Dashboard]
+flowchart TD
+    %% Subgraphs for logical grouping
+    subgraph Phase1 ["1. Data Generation & Storage (SQL)"]
+        direction TB
+        Sim[Python Simulation Scripts] -->|Generates CSVs| SQL[(SQLite Database)]
+        SQL -->|SQL Joins| Master[Master Dataset]
+    end
+
+    subgraph Phase2 ["2. AI & Analytics Pipeline"]
+        direction TB
+        Master -->|Raw Data| FE[Feature Engineering]
+        FE -->|Behavioral Signals| ML{{XGBoost Prediction Model}}
+        ML -->|Risk Probabilities| Seg[Persona Segmentation]
+    end
+
+    subgraph Phase3 ["3. Product Strategy & UI"]
+        direction TB
+        Seg -->|Intervention Mapping| App[Streamlit Web Dashboard]
+        App -->|Business Action| Goal(((Investor Retention)))
+    end
+
+    %% Cross-phase connections
+    Phase1 --> Phase2
+    Phase2 --> Phase3
+
+    %% Styling
+    style Phase1 fill:#f8f9fa,stroke:#dee2e6,stroke-width:2px,stroke-dasharray: 5 5
+    style Phase2 fill:#f8f9fa,stroke:#dee2e6,stroke-width:2px,stroke-dasharray: 5 5
+    style Phase3 fill:#f8f9fa,stroke:#dee2e6,stroke-width:2px,stroke-dasharray: 5 5
+    
+    classDef dataLayer fill:#e3f2fd,stroke:#1976d2,stroke-width:2px,color:#000
+    classDef aiLayer fill:#e8f5e9,stroke:#388e3c,stroke-width:2px,color:#000
+    classDef uiLayer fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#000
+    
+    class Sim,SQL,Master dataLayer
+    class FE,ML,Seg aiLayer
+    class App,Goal uiLayer
 ```
 
 1. **Data Layer (Storage & Generation):** Python scripts generate realistic user data, market events, and transactions, storing them in a structured format (like a local SQLite database or CSV files).
