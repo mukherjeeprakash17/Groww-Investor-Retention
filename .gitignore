@@ -11,3 +11,14 @@ data/raw/
 __pycache__/
 **/__pycache__/
 *.pyc
+
+
+# Generated ML datasets
+segmentation_output.csv
+test_set_predictions.csv
+top_features.csv
+
+X_train_*.csv
+X_test_*.csv
+y_train.csv
+y_test.csv
