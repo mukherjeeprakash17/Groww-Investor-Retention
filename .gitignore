@@ -1,8 +1,6 @@
-# Ignore all data
-data/raw
-data/**
-**/data/**
-*.csv
+
+# Ignore raw data
+data/raw/
 
 # Ignore databases
 *.db
