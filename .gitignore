@@ -1,5 +1,5 @@
 # Ignore all data
-data/
+data/raw
 data/**
 **/data/**
 *.csv

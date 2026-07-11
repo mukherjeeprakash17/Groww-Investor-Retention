@@ -1,3 +1,4 @@
+
 -- ==============================================================================
 -- GROWW-STYLE CHURN PREDICTION: IMPORT VALIDATION SCRIPT
 -- ==============================================================================
@@ -58,7 +59,7 @@ WHERE u.user_id IS NULL;
 SELECT 
     (SELECT COUNT(*) FROM users WHERE risk_profile IS NULL OR investment_experience IS NULL) AS users_null_issues,
     (SELECT COUNT(*) FROM transactions WHERE amount IS NULL OR transaction_type IS NULL) AS transactions_null_issues,
-    (SELECT COUNT(*) FROM portfolio_snapshots WHERE current_value IS NULL OR remaining_cost_basis IS NULL) AS snapshot_null_issues,
+    (SELECT COUNT(*) FROM portfolio_snapshots WHERE estimated_portfolio_value IS NULL OR remaining_cost_basis IS NULL) AS snapshot_null_issues,
     (SELECT COUNT(*) FROM user_events WHERE app_open_count IS NULL) AS event_null_issues;
 
 -- ------------------------------------------------------------------------------
@@ -101,3 +102,4 @@ SELECT
     COUNT(*) AS Violation_Count 
 FROM user_events 
 WHERE notifications_clicked > notifications_received;
+SHOW VARIABLES LIKE 'local_infile';

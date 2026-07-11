@@ -1,0 +1,154 @@
+"""
+Score the FULL population — all 26,407 users — with the already-trained model.
+Run this after 14_model_training.py has produced xgb_model.pkl.
+
+Important: this file tags every row as 'train' or 'test' using the exact same
+split (same random_state, same stratify column) as the original training run.
+That tag matters downstream — the dashboard's Model Performance page must only
+evaluate accuracy on 'test' rows. The model already saw the 'train' rows during
+training, so it will look artificially good on them — mixing them in would be
+a dishonest performance number, not a real one.
+
+Everything else (Executive Overview, segment counts, risk tiers) SHOULD use
+all 26,407 rows — that part is fine and is the whole point of this script.
+"""
+
+import pandas as pd
+import numpy as np
+import pickle
+
+MASTER_PATH = "data\processed\master_dataset_final_clean.csv"
+MODEL_PATH = "xgb_model.pkl"
+OUTPUT_PATH = "segmentation_output.csv"
+
+
+# ============================================================
+# STEP 1: Load the full dataset and rebuild features EXACTLY as
+# 13_feature_engineering_and_eda.py did — same encoding, same columns.
+# ============================================================
+print("Loading full dataset...")
+df = pd.read_csv(MASTER_PATH)
+user_ids = df["user_id"].copy()
+
+df_features = df.drop(columns=["user_id", "first_investment_date"])
+
+label_map = {"no_panic": 0, "engaged_holder": 1, "disengaged": 2, "active_panic": 3}
+label_names = {v: k for k, v in label_map.items()}
+df_features["panic_label_encoded"] = df_features["panic_label"].map(label_map)
+
+categorical_cols = ["occupation", "annual_income", "investment_experience", "risk_profile"]
+df_encoded = pd.get_dummies(df_features, columns=categorical_cols, drop_first=True)
+
+drop_always = ["panic_label", "panic_label_encoded"]
+xgboost_features = [c for c in df_encoded.columns if c not in drop_always]
+
+X_full = df_encoded[xgboost_features]
+y_full = df_encoded["panic_label_encoded"]
+
+print(f"Full feature matrix: {X_full.shape}")
+
+
+# ============================================================
+# STEP 2: Reproduce the EXACT same train/test split used during training,
+# so we can tag which rows the model has already seen.
+# ============================================================
+from sklearn.model_selection import train_test_split
+
+train_idx, test_idx = train_test_split(
+    X_full.index, test_size=0.2, stratify=y_full, random_state=42
+)
+df_encoded["data_split"] = "train"
+df_encoded.loc[test_idx, "data_split"] = "test"
+
+print(f"Tagged {len(train_idx):,} rows as train, {len(test_idx):,} as test.")
+print("(Model performance metrics downstream must only use the 'test' rows.)")
+
+
+# ============================================================
+# STEP 3: Load the trained model and align columns to what it expects
+# ============================================================
+print("\nLoading trained model...")
+with open(MODEL_PATH, "rb") as f:
+    xgb_model = pickle.load(f)
+
+expected_features = xgb_model.get_booster().feature_names
+missing = set(expected_features) - set(X_full.columns)
+extra = set(X_full.columns) - set(expected_features)
+if missing:
+    print(f"WARNING: {len(missing)} columns the model expects are missing here: {missing}")
+    for col in missing:
+        X_full[col] = 0   # fill with 0 so prediction doesn't crash — but investigate if this happens
+if extra:
+    print(f"Dropping {len(extra)} extra columns not seen during training: {extra}")
+
+X_full = X_full[expected_features]   # exact same column order the model was trained on
+
+
+# ============================================================
+# STEP 4: Score everyone
+# ============================================================
+print("\nScoring all 26,407 users...")
+proba = xgb_model.predict_proba(X_full)
+proba_df = pd.DataFrame(proba, columns=[label_names[i] for i in sorted(label_names)])
+proba_df["user_id"] = user_ids.values
+proba_df["actual_label"] = df["panic_label"].values
+proba_df["data_split"] = df_encoded["data_split"].values
+
+
+# ============================================================
+# STEP 5: Apply the same threshold + watchlist logic as
+# 15_segmentation_and_intervention_mapping.py
+# ============================================================
+THRESHOLDS = {"active_panic": 0.35, "disengaged": 0.50, "engaged_holder": 0.50, "no_panic": 0.50}
+PRIORITY_ORDER = ["active_panic", "disengaged", "engaged_holder", "no_panic"]
+WATCHLIST_THRESHOLDS = {"active_panic": 0.20, "disengaged": 0.25, "engaged_holder": 0.25}
+INTERVENTION_MAP = {
+    "active_panic": "Decision Coach",
+    "engaged_holder": "Market Companion",
+    "disengaged": "LifeOS",
+    "no_panic": "None",
+}
+
+def assign_segment(row):
+    for label in PRIORITY_ORDER:
+        if row[label] >= THRESHOLDS[label]:
+            return label
+    return "no_panic"
+
+def assign_watchlist(row):
+    if row["assigned_segment"] != "no_panic":
+        return "not_applicable"
+    for label in ["active_panic", "disengaged", "engaged_holder"]:
+        if row[label] >= WATCHLIST_THRESHOLDS[label]:
+            return f"watch_{label}"
+    return "clear"
+
+proba_df["assigned_segment"] = proba_df.apply(assign_segment, axis=1)
+proba_df["risk_tier"] = proba_df.apply(assign_watchlist, axis=1)
+proba_df["recommended_intervention"] = proba_df["assigned_segment"].map(INTERVENTION_MAP)
+proba_df["risk_score"] = proba_df.apply(lambda r: r[r["assigned_segment"]], axis=1)
+
+
+# ============================================================
+# STEP 6: Save the final, full-population output table
+# ============================================================
+output_table = proba_df[[
+    "user_id", "assigned_segment", "risk_tier", "recommended_intervention", "risk_score",
+    "no_panic", "active_panic", "engaged_holder", "disengaged",
+    "actual_label", "data_split"
+]].copy()
+output_table.columns = [
+    "user_id", "segment", "risk_tier", "recommended_intervention", "risk_score",
+    "prob_no_panic", "prob_active_panic", "prob_engaged_holder", "prob_disengaged",
+    "actual_label_for_validation", "data_split"
+]
+
+output_table.to_csv(OUTPUT_PATH, index=False)
+print(f"\nSaved: {OUTPUT_PATH} — {len(output_table):,} rows (full population)")
+
+print("\nSegment counts, full population:")
+print(output_table["segment"].value_counts())
+
+print("\nReminder: when computing accuracy/precision/recall from this file,")
+print("filter to data_split == 'test' first — that's the only unbiased subset.")
+print("Done.")

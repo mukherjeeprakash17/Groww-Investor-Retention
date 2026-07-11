@@ -116,7 +116,7 @@ SELECT COUNT(*) AS 'Portfolio Snapshots Loaded' FROM portfolio_snapshots;
 -- TABLE 5: user_events
 -- ==============================================================================
 -- Note: Replace 'C:/PATH/user_events.csv' with the actual path.
-LOAD DATA LOCAL INFILE 'C:\Users\SUBRO\OneDrive\Desktop\Groww Investor Retention Platform\data\raw\user_events.csv'
+LOAD DATA LOCAL INFILE 'C:\Users\SUBRO\OneDrive\Desktop\Groww Investor Retention Platform\data\raw\user_events_v2.csv'
 INTO TABLE user_events
 FIELDS TERMINATED BY ','
 OPTIONALLY ENCLOSED BY '"'
