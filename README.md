@@ -9,16 +9,26 @@ This project acts as the "brain" behind a proactive retention strategy. Instead 
 2. **Predicts** which users are at the highest risk of panic-withdrawing.
 3. **Recommends** specific product interventions (like a 'Decision Coach' popup or educational 'Market Companion' content) tailored to the investor's specific behavioral persona.
 
-## About the Dataset
-The project relies on a comprehensive, simulated dataset that mimics realistic investor behavior on a platform like Groww before, during, and after a market correction. The data includes:
-- **User Demographics:** Information like age, income bracket, and stated risk appetite.
-- **Transactions & Portfolio:** History of buys, sells, SIP statuses, and daily portfolio snapshots.
-- **Behavioral Events:** Detailed logs of app usage, such as how often a user opens the app, views their portfolio, clicks on the sell page, or interacts with notifications.
+## About the Dataset & SQL Tables
+Since real financial data is highly sensitive and strictly regulated, this project is built entirely on a custom **synthetic dataset**. We wrote Python scripts to simulate realistic investor behaviors before, during, and after a simulated market crash. 
 
-This rich combination of financial and behavioral data is what allows the predictive model to spot anxiety early.
+The raw synthetic data is structured into five core SQL tables:
+- **`users`**: Contains demographic details (e.g., age, income bracket, self-declared risk appetite) and account creation dates.
+- **`market_events`**: Tracks daily market performance (e.g., Nifty 50 index values) and identifies market phases (bull market, correction).
+- **`transactions`**: A ledger of all user trades (lumpsum buys, panic sells, SIP executions).
+- **`portfolio_snapshots`**: Daily snapshots of each user's portfolio value, calculated dynamically based on their transactions and market movements.
+- **`user_events`**: Behavioral logs tracking app usage (e.g., daily app opens, portfolio views, sell page clicks, notifications interacted with).
 
 ## System Architecture
 The project is built with a straightforward, easy-to-understand architecture:
+
+```mermaid
+graph TD
+    A[Data Layer: Generation & Storage] -->|Raw Data| B[Data Processing: Feature Engineering]
+    B -->|Behavioral Signals| C[Machine Learning Engine: XGBoost]
+    C -->|Risk Scores| D[Segmentation Module: Persona Identification]
+    D -->|User Personas| E[Presentation Layer: Interactive Dashboard]
+```
 
 1. **Data Layer (Storage & Generation):** Python scripts generate realistic user data, market events, and transactions, storing them in a structured format (like a local SQLite database or CSV files).
 2. **Data Processing (Feature Engineering):** Raw data is processed into meaningful "features" or signals (e.g., calculating the average number of portfolio views per week).
@@ -26,35 +36,41 @@ The project is built with a straightforward, easy-to-understand architecture:
 4. **Segmentation Module:** Based on their scores and behaviors, investors are categorized into distinct personas (e.g., *Active Panic*, *Engaged Holder*, *Disengaged*, *No Panic*).
 5. **Presentation Layer (Dashboard):** A highly visual, interactive Streamlit web application that business leaders and product managers can use to view the insights and recommended strategies.
 
-## Complete Workflow
-Here is how the entire system operates end-to-end:
-1. **Market Correction Happens:** The stock market dips, causing a ripple of anxiety among investors.
-2. **Behavior Captured:** The platform continuously logs how investors react (e.g., user starts checking their portfolio 10 times a day).
-3. **Risk Predicted:** The Machine Learning model processes this behavior and flags the user as "High Risk".
-4. **Persona Identified:** The system classifies the user into the **Active Panic** persona.
-5. **Intervention Recommended:** The dashboard recommends deploying the **Decision Coach** intervention for this user before they hit the "Sell" button.
-6. **Improved Retention:** The user receives the right guidance at the right time, preventing a hasty withdrawal and keeping them on track for long-term wealth.
-
-## How to Get Started
-If you are adopting or reading this project, you can easily spin it up on your own machine to see it in action!
+## How to Adopt and Recreate This Project
+If you are adopting or reading this project, here is exactly **which file does what** and the chronological order to run them to build the project from scratch.
 
 ### Prerequisites
-Make sure you have Python installed on your computer.
-
-### Step 1: Install Dependencies
-Open your terminal or command prompt, navigate to the project folder, and install the required packages using the `requirements.txt` file:
+Make sure you have Python installed, then install the required packages:
 ```bash
 pip install -r requirements.txt
 ```
 
-### Step 2: Run the Dashboard
-Start the interactive web application by running the following command:
-```bash
-streamlit run app.py
-```
+### Step 1: Generate the Synthetic Data
+Navigate to the `scripts/` folder. Run these files in order to generate the raw CSV data (they will be saved in the `data/` folder):
+1. `generate_market_events.py` - Simulates the stock market phases.
+2. `generate_users.py` - Creates the virtual investors.
+3. `generate_transactions.py` - Simulates their trading activity.
+4. `generate_portfolio_snapshots.py` - Calculates their daily portfolio values.
+5. `generate_user_events.py` - Generates their daily behavioral app usage logs.
 
-### Step 3: Explore the Platform
-Once the command runs, it will provide a local URL (usually `http://localhost:8501`). Open this link in your web browser. 
+### Step 2: Build the SQL Database
+Now that you have the raw CSV files, you need to load them into a SQLite database.
+1. **Import Tables**: Run `import_all_tables.sql` in your SQLite environment. This creates the tables mentioned above and imports the CSV data into them.
+2. **Create Master Dataset**: Run `master_dataset.sql`. This is a massive SQL join that aggregates the 5 tables together into one flat view, representing each user's behavior and financial state right before the market correction.
+
+### Step 3: Train the Machine Learning Model
+Go back to running the Python scripts in the `scripts/` folder:
+1. `feature_engineering.py` - Takes the master dataset, cleans it, and engineers specific ML features (like 'Sell Page Views in last 7 days').
+2. `model_training.py` - Trains the XGBoost model to predict panic withdrawal risk and saves the trained model (`xgb_model.pkl`).
+3. `segmentation_and_intervention_mapping.py` - Uses the model predictions to assign personas (e.g., Active Panic) and recommends product interventions.
+
+### Step 4: Launch the Dashboard
+Now that the data is generated, the model is trained, and users are segmented, you can view the final business presentation!
+1. From the root directory, start the interactive web application:
+   ```bash
+   streamlit run app.py
+   ```
+2. Open the provided Local URL (usually `http://localhost:8501`) in your web browser. 
 
 You can use the sidebar to navigate through the platform:
 - **Executive Overview:** See the high-level business metrics and how many users are at risk.
